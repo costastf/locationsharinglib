@@ -31,9 +31,19 @@ Usage:
     for person in service.get_all_people():
         print(person)
 
+Use the email address of the account receiving the location shares for
+``authenticating_account``. The library passes that address to Google Maps as
+the ``authuser`` query parameter during validation and subsequent reads.
+Redact it when sharing request logs. Omitting the address or supplying a
+label without an @ keeps the historical selector ``2``.
+
 
 
 **cookies.txt file**
+
+Netscape files may include ``#HttpOnly_`` records. The reader keeps their
+security attributes and skips expired entries. A blank or zero expiration
+denotes a session cookie.
 
 - You need to sign out, and manually sign into your Google account. Then browse to google.com/maps and extract from your "google.com" cookies and save it as `cookies.txt`
 - Checkout `this chrome extension <https://chrome.google.com/webstore/detail/open-cookiestxt/gdocmgbfkjnnpapoeobnolbbkoibbcif/related?hl=en>`_ to help export such file very easily

@@ -37,6 +37,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
+from time import time
 from typing import List
 
 import pytz
@@ -78,6 +79,23 @@ class Cookie:
     name: str
     value: str = ''
     rest: List = field(default_factory=list)
+    http_only: bool = False
+
+    @classmethod
+    def from_line(cls, line):
+        """Parse one Netscape record, ignoring blank lines and ordinary comments."""
+        line = line.lstrip()
+        prefix = '#HttpOnly_'
+        http_only = line.startswith(prefix)
+        if http_only:
+            line = line[len(prefix):]
+        elif not line or line.startswith('#'):
+            return None
+        # Preserve spaces and empty fields in TSV exports. Older files use spaces.
+        fields = line.split('\t') if line.count('\t') >= 6 else line.split()
+        domain, flag, path, secure, expiry, name, value, *rest = fields
+        return cls(domain, flag.upper() == 'TRUE', path, secure.upper() == 'TRUE', int(expiry or 0),
+                   name, value, rest, http_only)
 
     def to_dict(self):
         """Returns the cookie as a dictionary.
@@ -86,20 +104,23 @@ class Cookie:
             cookie (dict): The dictionary with the required values of the cookie
 
         """
-        return {key: getattr(self, key) for key in ('domain', 'name', 'value', 'path')}
+        return {'domain': self.domain, 'name': self.name, 'value': self.value, 'path': self.path,
+                'secure': self.secure, 'expires': self.expiry or None, 'discard': not self.expiry,
+                'rest': {'HTTPOnly': ''} if self.http_only else {}}
 
 
 class Service:
     """An object modeling the service to retrieve locations."""
 
-    def __init__(self, cookies_file=None, authenticating_account='unknown@gmail.com'):
+    def __init__(self, cookies_file=None, authenticating_account=None):
         self._logger = logging.getLogger(f'{LOGGER_BASENAME}.{self.__class__.__name__}')
-        self.email = authenticating_account
+        self.email = authenticating_account or 'unknown@gmail.com'
+        # Preserve the old selector when callers omit the address or use a label.
+        self._authuser = authenticating_account if '@' in str(authenticating_account) else 2
         self._session = self._validate_cookie(cookies_file or '')
 
-    @staticmethod
-    def _get_server_response(session):
-        payload = {'authuser': 2,
+    def _get_server_response(self, session):
+        payload = {'authuser': self._authuser,
                    'hl': 'en',
                    'gl': 'us',
                    # pd holds the information about the rendering of the map and
@@ -124,20 +145,16 @@ class Service:
     @staticmethod
     def _get_session_from_cookie_file(cookies_file_contents):
         try:
-            session = Session()
-            cookie_entries = [line.strip() for line in cookies_file_contents.splitlines()
-                              if not line.strip().startswith('#') and line]
-            cookies = []
-            for entry in cookie_entries:
-                domain, flag, path, secure, expiry, name, value, *rest = entry.split()
-                cookies.append(Cookie(domain, flag, path, secure, expiry, name, value, rest))
-            if not any(valid_name in {cookie.name for cookie in cookies} for valid_name in VALID_COOKIE_NAMES):
-                raise InvalidCookies(f'Missing either of {VALID_COOKIE_NAMES} cookies!')
-            for cookie in cookies:
-                session.cookies.set(**cookie.to_dict())
-        except TypeError:
-            LOGGER.exception('Things broke...')
+            now = time()
+            records = map(Cookie.from_line, cookies_file_contents.splitlines())
+            cookies = [c for c in records if c and (not c.expiry or c.expiry > now)]
+        except (TypeError, ValueError):
             raise InvalidCookieFile('Could not properly load cookie text file.') from None
+        if not any(cookie.name in VALID_COOKIE_NAMES for cookie in cookies):
+            raise InvalidCookies(f'Missing either of {VALID_COOKIE_NAMES} cookies!')
+        session = Session()
+        for cookie in cookies:
+            session.cookies.set(**cookie.to_dict())
         return session
 
     def _get_authenticated_session(self, cookies_file):
