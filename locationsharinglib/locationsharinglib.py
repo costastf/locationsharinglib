@@ -92,14 +92,15 @@ class Cookie:
 class Service:
     """An object modeling the service to retrieve locations."""
 
-    def __init__(self, cookies_file=None, authenticating_account='unknown@gmail.com'):
+    def __init__(self, cookies_file=None, authenticating_account=None):
         self._logger = logging.getLogger(f'{LOGGER_BASENAME}.{self.__class__.__name__}')
-        self.email = authenticating_account
+        self.email = authenticating_account or 'unknown@gmail.com'
+        # Preserve the old selector when callers omit the address or use a label.
+        self._authuser = authenticating_account if '@' in str(authenticating_account) else 2
         self._session = self._validate_cookie(cookies_file or '')
 
-    @staticmethod
-    def _get_server_response(session):
-        payload = {'authuser': 2,
+    def _get_server_response(self, session):
+        payload = {'authuser': self._authuser,
                    'hl': 'en',
                    'gl': 'us',
                    # pd holds the information about the rendering of the map and

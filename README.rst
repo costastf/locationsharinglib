@@ -31,6 +31,12 @@ Usage:
     for person in service.get_all_people():
         print(person)
 
+Use the email address of the account receiving the location shares for
+``authenticating_account``. The library passes that address to Google Maps as
+the ``authuser`` query parameter during validation and subsequent reads.
+Redact it when sharing request logs. Omitting the address or supplying a
+label without an @ keeps the historical selector ``2``.
+
 
 
 **cookies.txt file**
