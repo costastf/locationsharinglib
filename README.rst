@@ -41,6 +41,10 @@ label without an @ keeps the historical selector ``2``.
 
 **cookies.txt file**
 
+Netscape files may include ``#HttpOnly_`` records. The reader keeps their
+security attributes and skips expired entries. A blank or zero expiration
+denotes a session cookie.
+
 - You need to sign out, and manually sign into your Google account. Then browse to google.com/maps and extract from your "google.com" cookies and save it as `cookies.txt`
 - Checkout `this chrome extension <https://chrome.google.com/webstore/detail/open-cookiestxt/gdocmgbfkjnnpapoeobnolbbkoibbcif/related?hl=en>`_ to help export such file very easily
 - Once `cookies.txt` created, if the Google account will be signed out it **will invalidate the cookies** 
